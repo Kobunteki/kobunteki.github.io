@@ -1,0 +1,178 @@
+<!doctype html><html lang=ja><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ARM64 Linux環境におけるH8クロス開発ツールチェーンの構築 | 金平糖開発陣</title><meta name=description content="KDL-AN-0002 Rev. 1.0（2026-12-16）。ARM64 Linux環境へのH8クロス開発ツールチェーンの移植と生成物の一致検証。"><link rel=canonical href=https://kobunteki.github.io/notes/kdl-an-0002/><link rel=icon href=data:,><link rel=alternate hreflang=ja href=https://kobunteki.github.io/notes/kdl-an-0002/><link rel=stylesheet href=/css/site-all.min.dd9fb7b78a34f4f28ab4e16a25e4a938a781ce7c01313af137183f26e143aa4c.css integrity="sha256-3Z+3t4o09PKKtOFqJeSpOKeBznwBMTrxNxg/JuFDqkw="></head><body><div class=page><header class=mast><div class=ident><a class=site href=/><img class=wordmark src=/img/wordmark-ja.svg alt=金平糖開発陣></a><form class=find role=search><label for=find-q>キーワード検索</label><div class=row><input id=find-q type=search placeholder=語句を入力 disabled><button type=submit disabled>検索</button></div></form><p class=ident-info><span class=ident-name>KONPEITO Development Lab</span><span class=ident-place>上海・令和八年</span></p></div><div class=art><figure class=banner><img src=/img/header-met-671027.jpg alt="屏風絵 Fifty-Four Scenes from the Tale of Genji（The Met 2015.300.37.1–.2）の横方向の切り抜き" style="object-position:50% 50%"></figure><nav class=langs aria-label=Language><a href=/notes/kdl-an-0002/ lang=ja hreflang=ja>日本語</a></nav></div></header><div class=cols><nav class=side aria-label=サイト案内><section class=grp><h2>工房</h2><ul><li><a href=/>御案内</a></li><li><a href=/updates/>更新履歴</a></li></ul></section><section class=grp><h2>研究開発</h2><ul><li><a href=/projects/>研究開発</a><ul><li><a href=/projects/kozos/>KOZOS</a></li><li><a href=/projects/s3c2440/>S3C2440 / ARM920T</a></li><li><a href=/projects/embedded-linux/>Embedded Linux</a></li><li><a href=/projects/wlan/>Wireless LAN</a></li><li><a href=/projects/sdr/>SDR / Digital Communications</a></li></ul></li></ul></section><section class=grp><h2>技術資料・随筆</h2><ul><li><a href=/notes/ class=on>技術資料</a><ul><li><a href=/notes/kdl-an-0001/>KDL-AN-0001</a></li><li><a href=/notes/kdl-an-0002/ class=on>KDL-AN-0002</a></li></ul></li><li><a href=/blog/>技術随筆</a></li></ul></section><section class=grp><h2>配布・開発陣</h2><ul><li><a href=/downloads/>配布資料</a></li><li><a href=/about/>開発陣について</a></li><li><a href=/assistant/>上尾守</a></li></ul></section></nav><main class=main><h1 id=konpeito-development-lab>KONPEITO Development Lab</h1><p><strong>Application Note — KDL-AN-0002</strong></p><h1 id=arm64-linux環境におけるh8クロス開発ツールチェーンの構築>ARM64 Linux環境におけるH8クロス開発ツールチェーンの構築</h1><h3 id=porting-a-legacy-h8-gnu-toolchain-to-modern-aarch64-linux>Porting a Legacy H8 GNU Toolchain to Modern AArch64 Linux</h3><table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>Document ID</td><td>KDL-AN-0002</td></tr><tr><td>Revision</td><td>Rev. 1.0</td></tr><tr><td>Date</td><td>2026-12-16</td></tr><tr><td>Target Architecture</td><td>H8/300H</td></tr><tr><td>Host Architecture</td><td>AArch64 / LP64</td></tr><tr><td>Classification</td><td>Compiler / Development Infrastructure</td></tr><tr><td>Status</td><td>Binary Compatibility Verified</td></tr></tbody></table><hr><h2 id=1-概要--overview>1. 概要 — Overview</h2><p>本資料では、H8/3069F向けの従来のGNUクロス開発ツールチェーンを、Apple Silicon上のARM64 Linux環境に移植した結果について述べる。</p><p>KOZOSの学習環境を再構築するにあたり、原著の開発環境との互換性を重視し、以下のバージョンを採用した。</p><ul><li>GNU Binutils 2.19.1</li><li>GNU GCC 3.4.6</li><li>Target: h8300-elf</li></ul><p>現代の64ビットLinux環境への移植に際し、ビルド環境の互換性に関する修正に加え、GCCのH8バックエンドにおけるLP64環境固有の整数演算上の問題を修正した。</p><p>最終的に、KOZOS Chapter 01のビルド成果物が原著付属のバイナリと完全に一致することを確認した。</p><h2 id=2-開発方針--design-policy>2. 開発方針 — Design Policy</h2><p>本ツールチェーンの構築において、以下の方針を採用した。</p><ol><li>原著で使用されたコンパイラの世代を維持する。</li><li>AArch64 Linux上でネイティブに動作させる。</li><li>Host環境への適応に必要な変更のみを行う。</li><li>Target側のコード生成への影響を最小限に抑える。</li><li>ビルドの成否だけでなく、生成バイナリの一致性を検証する。</li></ol><p>単に古いコンパイラを動作させることではなく、原著の開発環境を再現可能な形で現代の環境に継承することを目的とする。</p><h2 id=3-開発環境--development-environment>3. 開発環境 — Development Environment</h2><table><thead><tr><th>Component</th><th>Configuration</th></tr></thead><tbody><tr><td>Host Machine</td><td>MacBook Pro</td></tr><tr><td>Host CPU</td><td>Apple Silicon</td></tr><tr><td>Hypervisor</td><td>Parallels Desktop</td></tr><tr><td>Guest OS</td><td>Ubuntu 26.04 ARM64</td></tr><tr><td>Host Architecture</td><td>AArch64</td></tr><tr><td>Host Data Model</td><td>LP64</td></tr><tr><td>Target Architecture</td><td>H8/300H</td></tr><tr><td>Target Triplet</td><td>h8300-elf</td></tr><tr><td>Binutils</td><td>2.19.1</td></tr><tr><td>GCC</td><td>3.4.6</td></tr><tr><td>Installation Prefix</td><td>$HOME/opt/kozos-toolchain</td></tr></tbody></table><h3 id=31-toolchain-architecture>3.1 Toolchain Architecture</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Apple Silicon
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>    +-- macOS
+</span></span><span class=line><span class=cl>          |
+</span></span><span class=line><span class=cl>          +-- Parallels Desktop
+</span></span><span class=line><span class=cl>                |
+</span></span><span class=line><span class=cl>                +-- Ubuntu ARM64
+</span></span><span class=line><span class=cl>                      |
+</span></span><span class=line><span class=cl>                      +-- Native GCC
+</span></span><span class=line><span class=cl>                      |     |
+</span></span><span class=line><span class=cl>                      |     +-- Build Binutils 2.19.1
+</span></span><span class=line><span class=cl>                      |     +-- Build GCC 3.4.6
+</span></span><span class=line><span class=cl>                      |
+</span></span><span class=line><span class=cl>                      +-- H8 Cross Toolchain
+</span></span><span class=line><span class=cl>                            |
+</span></span><span class=line><span class=cl>                            +-- h8300-elf-gcc
+</span></span><span class=line><span class=cl>                            +-- h8300-elf-as
+</span></span><span class=line><span class=cl>                            +-- h8300-elf-ld
+</span></span><span class=line><span class=cl>                            +-- h8300-elf-objcopy
+</span></span><span class=line><span class=cl>                            +-- h8300-elf-objdump
+</span></span><span class=line><span class=cl>                            |
+</span></span><span class=line><span class=cl>                            v
+</span></span><span class=line><span class=cl>                      H8/300H Machine Code
+</span></span></code></pre></div><h3 id=32-build--host--target>3.2 Build / Host / Target</h3><table><thead><tr><th>Classification</th><th>Architecture</th></tr></thead><tbody><tr><td>Build</td><td>AArch64 Linux</td></tr><tr><td>Host</td><td>AArch64 Linux</td></tr><tr><td>Target</td><td>H8/300H ELF</td></tr></tbody></table><p>クロスコンパイラ自体はAArch64のネイティブプログラムとして動作し、H8向けの機械語を生成する。</p><p>x86バイナリのエミュレーションを前提としない構成である。</p><h2 id=4-gnu-binutilsの構築>4. GNU Binutilsの構築</h2><h3 id=41-version>4.1 Version</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>GNU Binutils 2.19.1
+</span></span></code></pre></div><h3 id=42-host-architecture-detection>4.2 Host Architecture Detection</h3><p>従来のソースコードに含まれるconfig.guessおよびconfig.subは、現代のAArch64環境を正しく認識できない場合がある。</p><p>そのため、ソースツリー内の該当ファイルを現行のものに更新した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Legacy config.guess / config.sub
+</span></span><span class=line><span class=cl>                |
+</span></span><span class=line><span class=cl>                v
+</span></span><span class=line><span class=cl>Updated GNU configuration scripts
+</span></span><span class=line><span class=cl>                |
+</span></span><span class=line><span class=cl>                v
+</span></span><span class=line><span class=cl>AArch64 Host Recognition
+</span></span></code></pre></div><p>この変更はHost環境の認識を目的とするものであり、H8向け命令セットやオブジェクト形式の変更を伴わない。</p><h3 id=43-build-configuration>4.3 Build Configuration</h3><p>インストール先を以下のように設定する。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl><span class=nb>export</span> <span class=nv>KOZOS_TOOLCHAIN</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$HOME</span><span class=s2>/opt/kozos-toolchain&#34;</span>
+</span></span><span class=line><span class=cl><span class=nb>export</span> <span class=nv>PATH</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$KOZOS_TOOLCHAIN</span><span class=s2>/bin:</span><span class=nv>$PATH</span><span class=s2>&#34;</span>
+</span></span></code></pre></div><p>主要なconfigureオプション：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>--target<span class=o>=</span>h8300-elf
+</span></span><span class=line><span class=cl>--prefix<span class=o>=</span><span class=s2>&#34;</span><span class=nv>$KOZOS_TOOLCHAIN</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>--disable-nls
+</span></span><span class=line><span class=cl>--disable-werror
+</span></span></code></pre></div><p>ビルド時には以下のCFLAGSを使用した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl><span class=nv>CFLAGS</span><span class=o>=</span><span class=s2>&#34;-O2 -g -std=gnu89 -fcommon&#34;</span>
+</span></span></code></pre></div><h3 id=44-legacy-c-compatibility>4.4 Legacy C Compatibility</h3><table><thead><tr><th>Option</th><th>Purpose</th></tr></thead><tbody><tr><td>-std=gnu89</td><td>従来のC言語仕様との互換性確保</td></tr><tr><td>-fcommon</td><td>従来のcommon symbolの扱いを維持</td></tr><tr><td>&ndash;disable-werror</td><td>警告によるビルド停止の回避</td></tr><tr><td>&ndash;disable-nls</td><td>国際化機能への依存関係の削減</td></tr></tbody></table><p>これらの設定は、現代のHostコンパイラと従来のGNUソースコードとの互換性を確保するために使用した。</p><h3 id=45-result>4.5 Result</h3><p>以下のH8向けツールが利用可能となった。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>h8300-elf-as
+</span></span><span class=line><span class=cl>h8300-elf-ld
+</span></span><span class=line><span class=cl>h8300-elf-objcopy
+</span></span><span class=line><span class=cl>h8300-elf-objdump
+</span></span><span class=line><span class=cl>h8300-elf-size
+</span></span><span class=line><span class=cl>h8300-elf-strip
+</span></span></code></pre></div><p><strong>Result: PASS</strong></p><h2 id=5-gnu-gccの構築>5. GNU GCCの構築</h2><h3 id=51-version>5.1 Version</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>GNU GCC 3.4.6
+</span></span></code></pre></div><p>GCC 3.4.6は2006年に公開されたコンパイラである。</p><p>本構築では、KOZOS原著との互換性を重視し、より新しいコンパイラへの置き換えではなく、既存バージョンの移植を選択した。</p><h3 id=52-existing-compatibility-patch>5.2 Existing Compatibility Patch</h3><p>原著の開発環境構築資料に付属する以下のパッチを適用した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>patch -p0 &lt; ../patch-gcc-3.4.6-gcc4.txt
+</span></span></code></pre></div><p>本パッチには、collect2.cにおけるopen()呼び出しの修正が含まれる。</p><p>ファイル生成時に必要となるmode引数を明示することで、Host側のライブラリおよびコンパイラとの互換性を確保する。</p><h3 id=53-additional-host-compatibility>5.3 Additional Host Compatibility</h3><p>Binutilsと同様に、以下の対応を行った。</p><ul><li>config.guessの更新</li><li>config.subの更新</li><li>GNU89モードでのコンパイル</li><li>common symbolの従来動作の維持</li></ul><p>ただし、GCCの場合、Host環境への適応だけでは十分ではなかった。</p><p>H8バックエンドのコード生成処理において、64ビットHost環境に起因する問題が確認された。</p><h2 id=6-lp64環境における問題--issue-analysis>6. LP64環境における問題 — Issue Analysis</h2><h3 id=61-symptom>6.1 Symptom</h3><p>GCCのH8バックエンドにおけるスタック調整処理で、本来負の値となるべき即値が、大きな正の整数として扱われる問題が確認された。</p><p>確認された代表的な値：</p><table><thead><tr><th style=text-align:right>Expected Value</th><th style=text-align:right>Incorrect Value</th></tr></thead><tbody><tr><td style=text-align:right>-18</td><td style=text-align:right>4294967278</td></tr><tr><td style=text-align:right>-74</td><td style=text-align:right>4294967222</td></tr></tbody></table><p>これらの値は、32ビットの符号なし整数として表現された負数に対応する。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>-18  → 0xFFFFFFEE
+</span></span><span class=line><span class=cl>-74  → 0xFFFFFFB6
+</span></span></code></pre></div><h3 id=62-affected-source>6.2 Affected Source</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>gcc/config/h8300/h8300.c
+</span></span></code></pre></div><p>Affected Function:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=nf>h8300_emit_stack_adjustment</span><span class=p>(</span><span class=kt>int</span> <span class=n>sign</span><span class=p>,</span> <span class=kt>unsigned</span> <span class=kt>int</span> <span class=n>size</span><span class=p>)</span>
+</span></span></code></pre></div><p>問題となる演算：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=n>sign</span> <span class=o>*</span> <span class=n>size</span>
+</span></span></code></pre></div><h3 id=63-c-integer-conversion>6.3 C Integer Conversion</h3><p>signは符号付きint型であり、sizeはunsigned int型である。</p><p>このため、通常の算術型変換によってsignがunsigned intへ変換され、乗算が符号なし整数演算として実行される。</p><p>例えば：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=kt>int</span> <span class=n>sign</span> <span class=o>=</span> <span class=o>-</span><span class=mi>1</span><span class=p>;</span>
+</span></span><span class=line><span class=cl><span class=kt>unsigned</span> <span class=kt>int</span> <span class=n>size</span> <span class=o>=</span> <span class=mi>18</span><span class=p>;</span>
+</span></span></code></pre></div><p>以下の演算結果は、32ビットunsigned intとして扱われる。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=n>sign</span> <span class=o>*</span> <span class=n>size</span>
+</span></span></code></pre></div><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>0xFFFFFFFF × 18
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>        v
+</span></span><span class=line><span class=cl>0xFFFFFFEE
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>        v
+</span></span><span class=line><span class=cl>4294967278
+</span></span></code></pre></div><p>32ビットの符号付き整数として解釈すれば-18に相当するが、64ビットの符号付き整数へ変換した場合、その正の数値が保持される。</p><h3 id=64-ilp32-and-lp64>6.4 ILP32 and LP64</h3><table><thead><tr><th>Data Type</th><th style=text-align:right>Typical ILP32</th><th style=text-align:right>AArch64 LP64</th></tr></thead><tbody><tr><td>int</td><td style=text-align:right>32 bit</td><td style=text-align:right>32 bit</td></tr><tr><td>unsigned int</td><td style=text-align:right>32 bit</td><td style=text-align:right>32 bit</td></tr><tr><td>long</td><td style=text-align:right>32 bit</td><td style=text-align:right>64 bit</td></tr><tr><td>Pointer</td><td style=text-align:right>32 bit</td><td style=text-align:right>64 bit</td></tr></tbody></table><p>Host側の整数型の幅が変化することにより、従来の実装に含まれていた型変換上の問題が顕在化したと考えられる。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>32-bit unsigned arithmetic
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>0xFFFFFFEE
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>    | Conversion to 64-bit signed integer
+</span></span><span class=line><span class=cl>    v
+</span></span><span class=line><span class=cl>0x00000000FFFFFFEE
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>    v
+</span></span><span class=line><span class=cl>4294967278
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>Expected:
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>0xFFFFFFFFFFFFFFEE
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>    v
+</span></span><span class=line><span class=cl>-18
+</span></span></code></pre></div><p>本問題はH8のCPUアーキテクチャそのものではなく、Host側のコンパイラ内部における整数演算に関する問題である。</p><h2 id=7-h8-backendの修正--lp64-compatibility-patch>7. H8 Backendの修正 — LP64 Compatibility Patch</h2><h3 id=71-patch-policy>7.1 Patch Policy</h3><p>符号なし整数演算が実行された後で型変換を行うのではなく、演算前に符号付きのHOST_WIDE_INT型へ変換する。</p><h3 id=72-code-modification>7.2 Code Modification</h3><p>対象ファイル：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>gcc/config/h8300/h8300.c
+</span></span></code></pre></div><p>変更対象はh8300_emit_stack_adjustment()内の2箇所である。</p><p>第一の変更：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-diff data-lang=diff><span class=line><span class=cl><span class=gd>- GEN_INT(sign * size)
+</span></span></span><span class=line><span class=cl><span class=gi>+ GEN_INT((HOST_WIDE_INT) sign * size)
+</span></span></span></code></pre></div><p>第二の変更：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-diff data-lang=diff><span class=line><span class=cl><span class=gd>- sign * size
+</span></span></span><span class=line><span class=cl><span class=gi>+ (HOST_WIDE_INT) sign * size
+</span></span></span></code></pre></div><p>第二の変更はplus_constant()に渡されるスタック調整量に対して適用した。</p><h3 id=73-why-the-cast-position-matters>7.3 Why the Cast Position Matters</h3><p>以下の2つの式は等価ではない。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=p>(</span><span class=n>HOST_WIDE_INT</span><span class=p>)(</span><span class=n>sign</span> <span class=o>*</span> <span class=n>size</span><span class=p>)</span>
+</span></span></code></pre></div><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=p>(</span><span class=n>HOST_WIDE_INT</span><span class=p>)</span> <span class=n>sign</span> <span class=o>*</span> <span class=n>size</span>
+</span></span></code></pre></div><p>前者では、乗算がunsigned intとして実行された後に型変換される。</p><p>後者では、乗算前にsignがHOST_WIDE_INTへ変換されるため、今回のLP64環境では符号付き64ビット整数演算として処理される。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Before:
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>sign × size
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Unsigned 32-bit arithmetic
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>4294967278
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Convert to HOST_WIDE_INT
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Incorrect immediate
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>After:
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>Convert sign to HOST_WIDE_INT
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Signed 64-bit arithmetic
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>-18
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Correct immediate
+</span></span></code></pre></div><h3 id=74-scope-of-modification>7.4 Scope of Modification</h3><table><thead><tr><th>Component</th><th>Modification</th></tr></thead><tbody><tr><td>H8 Instruction Set</td><td>None</td></tr><tr><td>Target ABI</td><td>No intentional change</td></tr><tr><td>Linker Script</td><td>None</td></tr><tr><td>KOZOS Source Code</td><td>None</td></tr><tr><td>H8 Backend Integer Arithmetic</td><td>Modified</td></tr><tr><td>Host Build Compatibility</td><td>Modified</td></tr></tbody></table><p>H8向けのコード生成仕様を変更することではなく、既存のコード生成処理が意図した符号付きの値を扱えるように修正することを目的とする。</p><h2 id=8-ツールチェーンの検証--verification>8. ツールチェーンの検証 — Verification</h2><h3 id=81-verification-strategy>8.1 Verification Strategy</h3><p>検証を以下の段階に分けて実施した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Toolchain Build
+</span></span><span class=line><span class=cl>      |
+</span></span><span class=line><span class=cl>      v
+</span></span><span class=line><span class=cl>H8 Assembly / Object Generation
+</span></span><span class=line><span class=cl>      |
+</span></span><span class=line><span class=cl>      v
+</span></span><span class=line><span class=cl>Disassembly Inspection
+</span></span><span class=line><span class=cl>      |
+</span></span><span class=line><span class=cl>      v
+</span></span><span class=line><span class=cl>KOZOS Chapter 01 Build
+</span></span><span class=line><span class=cl>      |
+</span></span><span class=line><span class=cl>      v
+</span></span><span class=line><span class=cl>ELF / S-record Generation
+</span></span><span class=line><span class=cl>      |
+</span></span><span class=line><span class=cl>      v
+</span></span><span class=line><span class=cl>Bit-for-Bit Comparison
+</span></span></code></pre></div><h3 id=82-kozos-reference-build>8.2 KOZOS Reference Build</h3><p>原著付属のKOZOS Chapter 01を使用し、ソースコードを変更せずに再ビルドした。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl><span class=nb>export</span> <span class=nv>KOZOS_TOOLCHAIN</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$HOME</span><span class=s2>/opt/kozos-toolchain&#34;</span>
+</span></span><span class=line><span class=cl><span class=nb>export</span> <span class=nv>PATH</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$KOZOS_TOOLCHAIN</span><span class=s2>/bin:</span><span class=nv>$PATH</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=nb>cd</span> ~/workspace/kozos/osbook_03/01/bootload
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>make -B <span class=se>\
+</span></span></span><span class=line><span class=cl>    <span class=nv>PREFIX</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$KOZOS_TOOLCHAIN</span><span class=s2>&#34;</span> <span class=se>\
+</span></span></span><span class=line><span class=cl>    <span class=nv>H8WRITE</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$KOZOS_TOOLCHAIN</span><span class=s2>/bin/h8write&#34;</span> <span class=se>\
+</span></span></span><span class=line><span class=cl>    all image
+</span></span></code></pre></div><p>-Bオプションにより、既存のオブジェクトファイルに依存せず、ビルド対象を強制的に再構築する。</p><h3 id=83-generated-artifacts>8.3 Generated Artifacts</h3><table><thead><tr><th>Artifact</th><th>Description</th></tr></thead><tbody><tr><td>kzload</td><td>Stripped executable</td></tr><tr><td>kzload.elf</td><td>ELF executable</td></tr><tr><td>kzload.mot</td><td>Motorola S-record image</td></tr></tbody></table><h3 id=84-binary-comparison>8.4 Binary Comparison</h3><p>再構築したツールチェーンによる生成物と、原著付属の参照バイナリをcmpによって比較した。</p><p>比較手法：</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>cmp -s reference/kzload rebuilt/kzload
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>cmp -s reference/kzload.elf rebuilt/kzload.elf
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>cmp -s reference/kzload.mot rebuilt/kzload.mot
+</span></span></code></pre></div><p>上記のディレクトリ名は比較手順を説明するための例である。</p><h3 id=85-comparison-results>8.5 Comparison Results</h3><table><thead><tr><th>Artifact</th><th>Comparison</th><th>Result</th></tr></thead><tbody><tr><td>kzload</td><td>Byte-for-byte</td><td>PASS</td></tr><tr><td>kzload.elf</td><td>Byte-for-byte</td><td>PASS</td></tr><tr><td>kzload.mot</td><td>Byte-for-byte</td><td>PASS</td></tr></tbody></table><p><strong>3 / 3 — Bit-identical</strong></p><h3 id=86-sha-256-reference>8.6 SHA-256 Reference</h3><p>kzload:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>26a6f34c707252717c5e2ac338152900e7
+</span></span><span class=line><span class=cl>e176c11a7b508fe059dea0d6ae3fc8
+</span></span></code></pre></div><p>ELF Entry Point:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>0x000100
+</span></span></code></pre></div><p>比較対象となった3種類の生成物について、原著付属のバイナリとの完全一致を確認した。</p><p>これは、少なくとも今回の検証対象において、移植後のツールチェーンが原著のコード生成結果を再現できていることを示す。</p><h2 id=9-実機検証との連携--hardware-validation>9. 実機検証との連携 — Hardware Validation</h2><p>構築したツールチェーンを使用して、KOZOS Chapter 01をベースとした動作確認用プログラムを生成した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=kt>int</span> <span class=nf>main</span><span class=p>(</span><span class=kt>void</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=cl>    <span class=nf>serial_init</span><span class=p>(</span><span class=n>SERIAL_DEFAULT_DEVICE</span><span class=p>);</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=nf>puts</span><span class=p>(</span><span class=s>&#34;Hello World from KONPEITO!</span><span class=se>\n</span><span class=s>&#34;</span><span class=p>);</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>while</span> <span class=p>(</span><span class=mi>1</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=p>;</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>return</span> <span class=mi>0</span><span class=p>;</span>
+</span></span><span class=line><span class=cl><span class=p>}</span>
+</span></span></code></pre></div><p>2026年12月16日、H8/3069F実機において以下の出力を確認した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Hello World from KONPEITO!
+</span></span></code></pre></div><p>これにより、クロスコンパイル、リンク、イメージ生成、Flash書き込みおよび実機実行までの一連の開発経路が成立した。</p><p>Flash書き込みツールの移植および実機検証の詳細については、KDL-AN-0001を参照されたい。</p><h2 id=10-技術資産--deliverables>10. 技術資産 — Deliverables</h2><p>今後の再構築に備え、以下の構成で関連資料を管理することを推奨する。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>kozos-toolchain/
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- README.md
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- sources/
+</span></span><span class=line><span class=cl>|   +-- binutils-2.19.1.tar.*
+</span></span><span class=line><span class=cl>|   +-- gcc-3.4.6.tar.*
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- patches/
+</span></span><span class=line><span class=cl>|   +-- patch-gcc-3.4.6-gcc4.txt
+</span></span><span class=line><span class=cl>|   +-- gcc-3.4.6-h8300-lp64.patch
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- scripts/
+</span></span><span class=line><span class=cl>|   +-- build-binutils.sh
+</span></span><span class=line><span class=cl>|   +-- build-gcc.sh
+</span></span><span class=line><span class=cl>|   +-- verify-toolchain.sh
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- verification/
+</span></span><span class=line><span class=cl>|   +-- build-lp64.log
+</span></span><span class=line><span class=cl>|   +-- binary-comparison.txt
+</span></span><span class=line><span class=cl>|   +-- SHA256SUMS
+</span></span><span class=line><span class=cl>|
+</span></span><span class=line><span class=cl>+-- docs/
+</span></span><span class=line><span class=cl>    +-- KDL-AN-0001
+</span></span><span class=line><span class=cl>    +-- KDL-AN-0002
+</span></span></code></pre></div><p>本構成は今後の資産管理方針を示すものであり、すべてのファイルが作成済みであることを意味しない。</p><h2 id=11-残課題--known-issues>11. 残課題 — Known Issues</h2><table><thead><tr><th>ID</th><th>Description</th><th>Status</th></tr></thead><tbody><tr><td>KI-001</td><td>AArch64 Host compatibility</td><td>Verified</td></tr><tr><td>KI-002</td><td>H8 backend LP64 arithmetic issue</td><td>Fixed</td></tr><tr><td>KI-003</td><td>Chapter 01 binary compatibility</td><td>Verified</td></tr><tr><td>KI-004</td><td>Full GCC regression test suite</td><td>Not evaluated</td></tr><tr><td>KI-005</td><td>KOZOS Chapters 02–12 compatibility</td><td>Not evaluated</td></tr><tr><td>KI-006</td><td>Automated clean-room rebuild</td><td>Planned</td></tr><tr><td>KI-007</td><td>Complete source archive and checksum management</td><td>Planned</td></tr></tbody></table><p>今回の検証結果は、GCCのすべてのコード生成経路における完全な互換性を保証するものではない。</p><p>今後のKOZOS学習を通じて、検証対象を段階的に拡大する。</p><h2 id=12-結論--conclusion>12. 結論 — Conclusion</h2><p>GNU Binutils 2.19.1およびGCC 3.4.6を、現代のAArch64 Linux環境上で動作するH8クロス開発ツールチェーンとして構築した。</p><p>移植に際しては、Host側のビルド互換性に関する修正に加え、H8バックエンドのLP64環境における整数演算上の問題を修正した。</p><p>KOZOS Chapter 01の生成物について、原著付属のバイナリとの完全一致を確認した。</p><p>さらに、H8/3069F実機上でのプログラム実行にも成功した。</p><p>本成果により、従来の組込みOS開発環境を現代の計算機環境へ継承するための基盤が整った。</p><h2 id=references>References</h2><ol><li>坂井弘亮氏 — 12ステップで作る 組込みOS自作入門</li><li>KOZOS Project — Original Source Code and Toolchain Build Materials</li><li>GNU Binutils 2.19.1 Source Code</li><li>GNU GCC 3.4.6 Source Code</li><li>GCC H8/300 Backend — gcc/config/h8300/h8300.c</li><li>GNU config.guess / config.sub</li><li>KDL-AN-0001 — Apple Silicon環境におけるH8/3069F開発環境の再構築</li></ol><hr><p><strong>KONPEITO Development Lab</strong></p><p><em>古き技術を、明日の礎に。</em></p><p>End of Document</p></main></div><footer class=foot><p class=credit>ヘッダー画像：<em>Fifty-Four Scenes from the Tale of Genji</em>（屏風）、メトロポリタン美術館所蔵、受入番号 2015.300.37.1–.2、パブリックドメイン（CC0）。<a href=https://www.metmuseum.org/art/collection/search/671027>作品ページ（Met 671027）</a>。横方向に切り抜き、色調は補正していません。</p><p>設立 2026 / 令和八年</p><p>© 2026 Kobunteki (KONPEITO Development Lab)</p></footer></div></body></html>

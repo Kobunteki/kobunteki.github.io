@@ -1,0 +1,145 @@
+<!doctype html><html lang=ja><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Apple Silicon環境におけるH8/3069F開発環境の再構築 | 金平糖開発陣</title><meta name=description content="KDL-AN-0001 Rev. 1.0（2026-12-16）。Apple Silicon環境におけるH8/3069F開発環境の再構築と実機検証。"><link rel=canonical href=https://kobunteki.github.io/notes/kdl-an-0001/><link rel=icon href=data:,><link rel=alternate hreflang=ja href=https://kobunteki.github.io/notes/kdl-an-0001/><link rel=stylesheet href=/css/site-all.min.dd9fb7b78a34f4f28ab4e16a25e4a938a781ce7c01313af137183f26e143aa4c.css integrity="sha256-3Z+3t4o09PKKtOFqJeSpOKeBznwBMTrxNxg/JuFDqkw="></head><body><div class=page><header class=mast><div class=ident><a class=site href=/><img class=wordmark src=/img/wordmark-ja.svg alt=金平糖開発陣></a><form class=find role=search><label for=find-q>キーワード検索</label><div class=row><input id=find-q type=search placeholder=語句を入力 disabled><button type=submit disabled>検索</button></div></form><p class=ident-info><span class=ident-name>KONPEITO Development Lab</span><span class=ident-place>上海・令和八年</span></p></div><div class=art><figure class=banner><img src=/img/header-met-671027.jpg alt="屏風絵 Fifty-Four Scenes from the Tale of Genji（The Met 2015.300.37.1–.2）の横方向の切り抜き" style="object-position:50% 50%"></figure><nav class=langs aria-label=Language><a href=/notes/kdl-an-0001/ lang=ja hreflang=ja>日本語</a></nav></div></header><div class=cols><nav class=side aria-label=サイト案内><section class=grp><h2>工房</h2><ul><li><a href=/>御案内</a></li><li><a href=/updates/>更新履歴</a></li></ul></section><section class=grp><h2>研究開発</h2><ul><li><a href=/projects/>研究開発</a><ul><li><a href=/projects/kozos/>KOZOS</a></li><li><a href=/projects/s3c2440/>S3C2440 / ARM920T</a></li><li><a href=/projects/embedded-linux/>Embedded Linux</a></li><li><a href=/projects/wlan/>Wireless LAN</a></li><li><a href=/projects/sdr/>SDR / Digital Communications</a></li></ul></li></ul></section><section class=grp><h2>技術資料・随筆</h2><ul><li><a href=/notes/ class=on>技術資料</a><ul><li><a href=/notes/kdl-an-0001/ class=on>KDL-AN-0001</a></li><li><a href=/notes/kdl-an-0002/>KDL-AN-0002</a></li></ul></li><li><a href=/blog/>技術随筆</a></li></ul></section><section class=grp><h2>配布・開発陣</h2><ul><li><a href=/downloads/>配布資料</a></li><li><a href=/about/>開発陣について</a></li><li><a href=/assistant/>上尾守</a></li></ul></section></nav><main class=main><h1 id=konpeito-development-lab>KONPEITO Development Lab</h1><p><strong>Application Note — KDL-AN-0001</strong></p><h1 id=apple-silicon環境におけるh83069f開発環境の再構築>Apple Silicon環境におけるH8/3069F開発環境の再構築</h1><h3 id=rebuilding-the-h83069f-development-environment-on-apple-silicon>Rebuilding the H8/3069F Development Environment on Apple Silicon</h3><table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>Document ID</td><td>KDL-AN-0001</td></tr><tr><td>Revision</td><td>Rev. 1.0</td></tr><tr><td>Date</td><td>2026-12-16</td></tr><tr><td>Target</td><td>Renesas H8/3069F</td></tr><tr><td>Classification</td><td>Embedded System / Development Infrastructure</td></tr><tr><td>Status</td><td>Hardware Verified</td></tr></tbody></table><hr><h2 id=1-概要--overview>1. 概要 — Overview</h2><p>本資料では、Apple Silicon搭載のMacBook Pro上にH8/3069F向けの開発環境を再構築し、実機でのプログラム書き込みおよび動作確認を行った結果について述べる。</p><p>開発環境にはParallels Desktop上のUbuntu ARM64を使用し、従来のGNU Toolchainおよび三岩幸夫氏によるFlash書き込みツール「h8write」を活用した。</p><p>実機検証において、通信速度の切り替え時に発生する問題を確認した。シリアルポートの再オープンを伴わない方式に変更することで、正常なFlash書き込みおよびプログラムの実行を確認した。</p><h2 id=2-開発環境--development-environment>2. 開発環境 — Development Environment</h2><table><thead><tr><th>Component</th><th>Configuration</th></tr></thead><tbody><tr><td>Host Machine</td><td>MacBook Pro / Apple Silicon</td></tr><tr><td>Host OS</td><td>macOS</td></tr><tr><td>Hypervisor</td><td>Parallels Desktop</td></tr><tr><td>Guest OS</td><td>Ubuntu 26.04 ARM64</td></tr><tr><td>Cross Compiler</td><td>GCC 3.4.6</td></tr><tr><td>Binutils</td><td>2.19.1</td></tr><tr><td>Flash Writer</td><td>h8write</td></tr><tr><td>Serial Terminal</td><td>picocom 3.1</td></tr><tr><td>Target Board</td><td>秋月電子 H8/3069F</td></tr><tr><td>CPU Clock</td><td>20 MHz</td></tr><tr><td>Serial Interface</td><td>RS232 / SCI1</td></tr></tbody></table><h3 id=21-system-architecture>2.1 System Architecture</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>┌───────────────────────────────┐
+</span></span><span class=line><span class=cl>│       MacBook Pro             │
+</span></span><span class=line><span class=cl>│       Apple Silicon           │
+</span></span><span class=line><span class=cl>│                               │
+</span></span><span class=line><span class=cl>│  ┌─────────────────────────┐  │
+</span></span><span class=line><span class=cl>│  │ Parallels Desktop       │  │
+</span></span><span class=line><span class=cl>│  │ Ubuntu ARM64            │  │
+</span></span><span class=line><span class=cl>│  │                         │  │
+</span></span><span class=line><span class=cl>│  │ GCC / h8write / picocom │  │
+</span></span><span class=line><span class=cl>│  │ Linux TTY / USB Driver  │  │
+</span></span><span class=line><span class=cl>│  └────────────┬────────────┘  │
+</span></span><span class=line><span class=cl>│               │               │
+</span></span><span class=line><span class=cl>│       USB Passthrough         │
+</span></span><span class=line><span class=cl>│               │               │
+</span></span><span class=line><span class=cl>│       macOS USB Stack         │
+</span></span><span class=line><span class=cl>└───────────────┬───────────────┘
+</span></span><span class=line><span class=cl>                │ USB-C
+</span></span><span class=line><span class=cl>        ┌───────┴───────┐
+</span></span><span class=line><span class=cl>        │   USB Dock    │
+</span></span><span class=line><span class=cl>        └───────┬───────┘
+</span></span><span class=line><span class=cl>                │ USB
+</span></span><span class=line><span class=cl>        ┌───────┴───────┐
+</span></span><span class=line><span class=cl>        │ USB-to-RS232  │
+</span></span><span class=line><span class=cl>        └───────┬───────┘
+</span></span><span class=line><span class=cl>                │ RS232
+</span></span><span class=line><span class=cl>        ┌───────┴───────┐
+</span></span><span class=line><span class=cl>        │   H8/3069F    │
+</span></span><span class=line><span class=cl>        │     SCI1      │
+</span></span><span class=line><span class=cl>        │   Boot ROM    │
+</span></span><span class=line><span class=cl>        │     Flash     │
+</span></span><span class=line><span class=cl>        └───────────────┘
+</span></span></code></pre></div><h2 id=3-動作確認用プログラム--test-application>3. 動作確認用プログラム — Test Application</h2><p>KOZOS Chapter 01のサンプルプログラムをベースとし、以下の動作確認用プログラムを作成した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>#include &#34;defines.h&#34;
+</span></span><span class=line><span class=cl>#include &#34;serial.h&#34;
+</span></span><span class=line><span class=cl>#include &#34;lib.h&#34;
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>int main(void)
+</span></span><span class=line><span class=cl>{
+</span></span><span class=line><span class=cl>    serial_init(SERIAL_DEFAULT_DEVICE);
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    puts(&#34;Hello World from KONPEITO!\n&#34;);
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    while (1)
+</span></span><span class=line><span class=cl>        ;
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    return 0;
+</span></span><span class=line><span class=cl>}
+</span></span></code></pre></div><h3 id=31-build-procedure>3.1 Build Procedure</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-gdscript3 data-lang=gdscript3><span class=line><span class=cl><span class=n>make</span> <span class=n>PREFIX</span><span class=o>=</span><span class=s2>&#34;$HOME/opt/kozos-toolchain&#34;</span> \
+</span></span><span class=line><span class=cl>     <span class=n>TARGET</span><span class=o>=</span><span class=n>hello_world</span> \
+</span></span><span class=line><span class=cl>     <span class=n>all</span> <span class=n>image</span>
+</span></span></code></pre></div><h3 id=32-build-artifacts>3.2 Build Artifacts</h3><table><thead><tr><th>File</th><th>Description</th></tr></thead><tbody><tr><td>hello_world</td><td>Stripped executable</td></tr><tr><td>hello_world.elf</td><td>ELF executable</td></tr><tr><td>hello_world.mot</td><td>Motorola S-record image</td></tr></tbody></table><h3 id=33-memory-layout>3.3 Memory Layout</h3><table><thead><tr><th>Section</th><th>Start Address</th><th>Size</th></tr></thead><tbody><tr><td>.vectors</td><td>0x000000</td><td>256 B</td></tr><tr><td>.text</td><td>0x000100</td><td>296 B</td></tr><tr><td>.rodata</td><td>0x000228</td><td>28 B</td></tr><tr><td>.data</td><td>0x000244</td><td>12 B</td></tr><tr><td>Total</td><td>—</td><td>592 B</td></tr></tbody></table><h2 id=4-不具合解析--issue-analysis>4. 不具合解析 — Issue Analysis</h2><h3 id=41-symptom>4.1 Symptom</h3><p>従来のh8writeを使用した場合、以下のメッセージが表示された後、処理が停止した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>H8/3069F is
+</span></span></code></pre></div><h3 id=42-investigation>4.2 Investigation</h3><p>Linuxのstraceを用いて、シリアル通信に関連するシステムコールを確認した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>strace -tt -o /tmp/h8write.trace \
+</span></span><span class=line><span class=cl>    h8write -3069 -f20 \
+</span></span><span class=line><span class=cl>    hello_world.mot /dev/ttyUSB0
+</span></span></code></pre></div><p>主要なトレース結果を以下に示す。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>read(3, &#34;\6&#34;, 1) = 1
+</span></span><span class=line><span class=cl>close(3) = 0
+</span></span><span class=line><span class=cl>openat(..., &#34;/dev/ttyUSB0&#34;, O_RDWR) = 3
+</span></span><span class=line><span class=cl>ioctl(..., TCSETS2, {... B19200 ...}) = 0
+</span></span><span class=line><span class=cl>write(3, &#34;\6&#34;, 1) = 1
+</span></span><span class=line><span class=cl>read(3, ...)
+</span></span></code></pre></div><p>初期通信および通信速度変更要求に対するACKは正常に受信できていた。</p><p>一方、Host側の通信速度を9600 bpsから19200 bpsへ変更した後、確認コマンドに対する応答を受信できず、read()でブロックしていた。</p><h3 id=43-failure-point>4.3 Failure Point</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>Initial Communication @ 9600     PASS
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Device / Clock Inquiry           PASS
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Set Baud Rate Request            PASS
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Receive ACK                      PASS
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Host Baud Rate Switching         PASS (*)
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Send Confirmation @ 19200        PASS (*)
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Receive ACK                      FAIL
+</span></span><span class=line><span class=cl>        |
+</span></span><span class=line><span class=cl>Flash Programming                NOT REACHED
+</span></span></code></pre></div><p>(*) システムコールの成功を示す。物理信号の正常性を保証するものではない。</p><h2 id=5-対策--workaround>5. 対策 — Workaround</h2><h3 id=51-original-implementation>5.1 Original Implementation</h3><p>従来の実装では、通信速度を変更する際にシリアルポートを一度閉じ、再度オープンしていた。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>set_rate(192, freq * 100);
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>closecom();
+</span></span><span class=line><span class=cl>opencom(sPort, 19200);
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>simple_command(SET_RATE_CK_COM);
+</span></span></code></pre></div><h3 id=52-modified-implementation>5.2 Modified Implementation</h3><p>シリアルポートを開いた状態のまま、termiosを用いて通信速度を変更する方式とした。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl> set_rate(192, freq * 100);
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>- closecom();
+</span></span><span class=line><span class=cl>- opencom(sPort, 19200);
+</span></span><span class=line><span class=cl>+ tcdrain(TheFd);
+</span></span><span class=line><span class=cl>+ tcgetattr(TheFd, &amp;TheTty);
+</span></span><span class=line><span class=cl>+ cfsetispeed(&amp;TheTty, B19200);
+</span></span><span class=line><span class=cl>+ cfsetospeed(&amp;TheTty, B19200);
+</span></span><span class=line><span class=cl>+ if (tcsetattr(TheFd, TCSANOW, &amp;TheTty) == -1) {
+</span></span><span class=line><span class=cl>+     perror(&#34;tcsetattr&#34;);
+</span></span><span class=line><span class=cl>+     exit(1);
+</span></span><span class=line><span class=cl>+ }
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl> simple_command(SET_RATE_CK_COM);
+</span></span></code></pre></div><h3 id=53-design-concept>5.3 Design Concept</h3><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>Original Implementation
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>UART @ 9600
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Close / Reopen
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>UART @ 19200
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>Modified Implementation
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>UART @ 9600
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Drain TX
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>Runtime Baud Rate Reconfiguration
+</span></span><span class=line><span class=cl>    |
+</span></span><span class=line><span class=cl>UART @ 19200
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>(Same File Descriptor)
+</span></span></code></pre></div><p>通信セッションを維持し、必要なパラメータのみを変更することで、不要な状態遷移を回避する。</p><p>H8/3069FのBoot ROM ProtocolおよびFlash書き込みアルゴリズムには変更を加えていない。</p><h3 id=54-experimental-results>5.4 Experimental Results</h3><table><thead><tr><th>Test</th><th>Modification</th><th>Result</th></tr></thead><tbody><tr><td>Baseline</td><td>Original implementation</td><td>FAIL</td></tr><tr><td>Experiment A</td><td>Additional 100 ms delay</td><td>FAIL</td></tr><tr><td>Experiment B</td><td>Keep fd + tcdrain + runtime baud rate change</td><td>PASS</td></tr></tbody></table><h2 id=6-実機検証--hardware-verification>6. 実機検証 — Hardware Verification</h2><h3 id=61-flash-programming>6.1 Flash Programming</h3><p>Flash Write Modeに設定した状態で、修正版h8writeを実行した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>/tmp/h8write_test_b \
+</span></span><span class=line><span class=cl>    -3069 -f20 \
+</span></span><span class=line><span class=cl>    hello_world.mot \
+</span></span><span class=line><span class=cl>    /dev/ttyUSB0
+</span></span></code></pre></div><p>Result:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>H8/3069F is
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>ready!  2002/5/20 Yukio Mituiwa.
+</span></span><span class=line><span class=cl>writing
+</span></span><span class=line><span class=cl>WARNING:This Line dosen&#39;t start with&#34;S&#34;.
+</span></span><span class=line><span class=cl>Address Size seems wrong
+</span></span><span class=line><span class=cl>WARNING:This Line dosen&#39;t start with&#34;S&#34;.
+</span></span><span class=line><span class=cl>Address Size seems wrong
+</span></span><span class=line><span class=cl>.....
+</span></span><span class=line><span class=cl>EEPROM Writing is successed.
+</span></span></code></pre></div><p>書き込みツールから正常終了のメッセージを確認した。</p><h3 id=62-application-execution>6.2 Application Execution</h3><p>Normal Boot Modeに切り替え、以下の条件でシリアル端末を起動した。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>picocom -b 9600 /dev/ttyUSB0
+</span></span></code></pre></div><table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody><tr><td>Baud Rate</td><td>9600 bps</td></tr><tr><td>Data Bits</td><td>8</td></tr><tr><td>Parity</td><td>None</td></tr><tr><td>Stop Bits</td><td>1</td></tr><tr><td>Flow Control</td><td>None</td></tr></tbody></table><p>Target Output:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>Terminal ready
+</span></span><span class=line><span class=cl>Hello World from KONPEITO!
+</span></span></code></pre></div><p><strong>Result: PASS</strong></p><p>実機上でReset VectorからStartup Code、main()およびSCI1を経由した文字列出力までの動作を確認した。</p><h2 id=7-考察--discussion>7. 考察 — Discussion</h2><p>本開発環境では、従来のPCと比較して、シリアル通信経路に複数のハードウェアおよびソフトウェア層が介在している。</p><p>シリアルポートのClose / Reopenに伴う状態遷移が、USBシリアルドライバ、仮想化環境、USB DockまたはUSB-RS232変換器の動作に影響を与えた可能性がある。</p><p>ただし、今回の実験ではtcdrain()の追加とClose / Reopenの廃止を同時に行っているため、個々の変更の寄与および不具合の根本原因は特定できていない。</p><p>本対策は実機検証済みのWorkaroundとして位置付ける。</p><h2 id=8-残課題--known-issues>8. 残課題 — Known Issues</h2><table><thead><tr><th>ID</th><th>Description</th><th>Status</th></tr></thead><tbody><tr><td>KI-001</td><td>Original h8write baud rate switching failure</td><td>Workaround verified</td></tr><tr><td>KI-002</td><td>Root cause isolation</td><td>Open</td></tr><tr><td>KI-003</td><td>S-record parser warnings</td><td>Open</td></tr><tr><td>KI-004</td><td>Independent Flash readback verification</td><td>Not performed</td></tr><tr><td>KI-005</td><td>Repeated programming reliability</td><td>Not evaluated</td></tr></tbody></table><h2 id=9-今後の開発方針--next-step>9. 今後の開発方針 — Next Step</h2><p>今後はFlashメモリの書き換え回数を抑えるため、BootloaderをFlash上に常駐させ、DRAMを主なプログラム実行領域とする開発方式を構築する。</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-gdscript3 data-lang=gdscript3><span class=line><span class=cl><span class=n>Flash</span>
+</span></span><span class=line><span class=cl>  <span class=o>|</span>
+</span></span><span class=line><span class=cl>  <span class=o>+--</span> <span class=n>Resident</span> <span class=n>Bootloader</span>
+</span></span><span class=line><span class=cl>        <span class=o>|</span>
+</span></span><span class=line><span class=cl>        <span class=o>+--</span> <span class=n>DRAM</span> <span class=n>Initialization</span>
+</span></span><span class=line><span class=cl>        <span class=o>+--</span> <span class=n>XMODEM</span> <span class=n>Receiver</span>
+</span></span><span class=line><span class=cl>        <span class=o>+--</span> <span class=n>ELF</span> <span class=n>Loader</span>
+</span></span><span class=line><span class=cl>        <span class=o>|</span>
+</span></span><span class=line><span class=cl>        <span class=n>v</span>
+</span></span><span class=line><span class=cl>      <span class=n>DRAM</span>
+</span></span><span class=line><span class=cl>        <span class=o>|</span>
+</span></span><span class=line><span class=cl>        <span class=o>+--</span> <span class=n>Application</span>
+</span></span><span class=line><span class=cl>        <span class=o>+--</span> <span class=n>KOZOS</span> <span class=n>Kernel</span>
+</span></span></code></pre></div><p>これにより、日常的なプログラムの変更、転送および実行を、Flashの再書き込みを伴わずに行うことを目指す。</p><h2 id=10-結論--conclusion>10. 結論 — Conclusion</h2><p>Apple Silicon搭載のMacBook Proを用いたH8/3069F開発環境を構築し、実機上でのプログラム実行を確認した。</p><p>従来のh8writeに対する小規模なHost側の変更により、既存のFlash書き込みプロトコルを維持したまま、現代の仮想化開発環境に対応できることを確認した。</p><p>本成果を、今後のKOZOS学習および組込みOS開発の基盤とする。</p><h2 id=references>References</h2><ol><li>三岩幸夫氏 — h8write / H8/OS</li><li>坂井弘亮氏 — 12ステップで作る 組込みOS自作入門 / KOZOS</li><li>秋月電子通商 — H8/3069Fマイコンボード取扱説明書</li><li>GNU GCC 3.4.6 / GNU Binutils 2.19.1</li><li>Linux termios(3), tcdrain(3), strace(1)</li></ol><hr><p><strong>KONPEITO Development Lab</strong></p><p><em>古き技術を、明日の礎に。</em></p><p>End of Document。</p></main></div><footer class=foot><p class=credit>ヘッダー画像：<em>Fifty-Four Scenes from the Tale of Genji</em>（屏風）、メトロポリタン美術館所蔵、受入番号 2015.300.37.1–.2、パブリックドメイン（CC0）。<a href=https://www.metmuseum.org/art/collection/search/671027>作品ページ（Met 671027）</a>。横方向に切り抜き、色調は補正していません。</p><p>設立 2026 / 令和八年</p><p>© 2026 Kobunteki (KONPEITO Development Lab)</p></footer></div></body></html>
